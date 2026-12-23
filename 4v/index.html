@@ -111,34 +111,20 @@
       display: none;
     }
 
+    /* Leaves a strip on top so the close button never covers YouTube's own */
     .player iframe {
       position: absolute;
-      inset: 0;
+      top: 3.5rem;
+      left: 0;
       width: 100%;
-      height: 100%;
+      height: calc(100% - 3.5rem);
       border: 0;
     }
 
-    .cover {
-      position: absolute;
-      inset: 0;
-      cursor: pointer;
-    }
-
-    .needs-tap .cover {
-      pointer-events: none;
-    }
-
-    .close,
-    .toggle {
-      position: absolute;
-      z-index: 1;
-      transition: opacity 0.3s;
-    }
-
     .close {
-      top: 1rem;
-      right: 1rem;
+      position: absolute;
+      top: 0.5rem;
+      right: 0.5rem;
       width: 2.5rem;
       height: 2.5rem;
       padding: 0.5rem;
@@ -148,21 +134,6 @@
     .close svg {
       width: 100%;
       height: 100%;
-    }
-
-    .toggle {
-      bottom: 1rem;
-      left: 1rem;
-      padding: 0.25rem;
-    }
-
-    .idle .close,
-    .idle .toggle {
-      opacity: 0;
-    }
-
-    .idle .cover {
-      cursor: none;
     }
 
     a {
@@ -179,7 +150,7 @@
 <body>
 
   <header>
-    <p>This 1968 Canadian short film by <a href="https://en.wikipedia.org/wiki/Norman_McLaren">Norman McLaren</a> is a likely candidate for my personal <a href="https://en.wikipedia.org/wiki/Voyager_Golden_Record">golden record</a>. May your own days be beautiful and inspired.</p>
+    <p>This 1968 Canadian short film by <a href="https://en.wikipedia.org/wiki/Norman_McLaren">Norman McLaren</a> is on the shortlist for my personal <a href="https://en.wikipedia.org/wiki/Voyager_Golden_Record">golden record</a>. May your own days be beautiful and inspired.</p>
     <button class="play-link" type="button" data-open>Play film</button>
   </header>
 
@@ -190,8 +161,6 @@
   </main>
 
   <div class="player" id="player" hidden>
-    <div class="cover" id="cover"></div>
-    <button class="toggle" id="toggle" type="button">Pause</button>
     <button class="close" id="close" type="button" aria-label="Close">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
         <path d="M4 4 L20 20 M20 4 L4 20" />
@@ -203,14 +172,11 @@
     const VIDEO_ID = 'WopqmACy5XI';
 
     const player = document.getElementById('player');
-    const cover = document.getElementById('cover');
-    const toggleBtn = document.getElementById('toggle');
     const closeBtn = document.getElementById('close');
 
     let yt = null;
     let apiReady = false;
     let pending = false;
-    let idleTimer;
 
     // Load YouTube's player API
     const tag = document.createElement('script');
@@ -228,15 +194,12 @@
     function openPlayer() {
       player.hidden = false;
       document.body.style.overflow = 'hidden';
-      if (player.requestFullscreen) {
-        player.requestFullscreen().catch(() => {});
-      }
+      closeBtn.focus();
       if (apiReady) {
         createPlayer();
       } else {
         pending = true;
       }
-      wake();
     }
 
     function createPlayer() {
@@ -248,43 +211,16 @@
         height: '100%',
         playerVars: {
           autoplay: 1,
-          controls: 0,
-          disablekb: 1,
-          fs: 0,
           rel: 0,
           playsinline: 1,
           iv_load_policy: 3
         },
         events: {
-          onReady: (e) => {
-            e.target.playVideo();
-            // Some phones block autoplay: if it hasn't started,
-            // let taps reach YouTube's own play button
-            setTimeout(() => {
-              if (!yt || !yt.getPlayerState) return;
-              const s = yt.getPlayerState();
-              if (s !== YT.PlayerState.PLAYING && s !== YT.PlayerState.BUFFERING) {
-                player.classList.add('needs-tap');
-              }
-            }, 1500);
-          },
           onStateChange: (e) => {
-            const playing = e.data === YT.PlayerState.PLAYING;
-            toggleBtn.textContent = playing ? 'pause' : 'play';
-            if (playing) player.classList.remove('needs-tap');
             if (e.data === YT.PlayerState.ENDED) closePlayer();
           }
         }
       });
-    }
-
-    function togglePlay() {
-      if (!yt || !yt.getPlayerState) return;
-      if (yt.getPlayerState() === YT.PlayerState.PLAYING) {
-        yt.pauseVideo();
-      } else {
-        yt.playVideo();
-      }
     }
 
     function closePlayer() {
@@ -295,46 +231,17 @@
       player.querySelectorAll('iframe').forEach((f) => f.remove());
       pending = false;
       player.hidden = true;
-      player.classList.remove('needs-tap', 'idle');
-      toggleBtn.textContent = 'pause';
       document.body.style.overflow = '';
-      if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => {});
-      }
-    }
-
-    function wake() {
-      player.classList.remove('idle');
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => player.classList.add('idle'), 2500);
     }
 
     document.querySelectorAll('[data-open]').forEach((btn) => {
       btn.addEventListener('click', openPlayer);
     });
 
-    cover.addEventListener('click', () => {
-      togglePlay();
-      wake();
-    });
-    toggleBtn.addEventListener('click', togglePlay);
     closeBtn.addEventListener('click', closePlayer);
-    player.addEventListener('mousemove', wake);
-    player.addEventListener('touchstart', wake, { passive: true });
-
-    // Pressing Esc in full screen exits full screen; close the player too
-    document.addEventListener('fullscreenchange', () => {
-      if (!document.fullscreenElement && !player.hidden) closePlayer();
-    });
 
     document.addEventListener('keydown', (e) => {
-      if (player.hidden) return;
-      if (e.key === 'Escape') closePlayer();
-      if (e.key === ' ' || e.key === 'k') {
-        e.preventDefault();
-        togglePlay();
-        wake();
-      }
+      if (e.key === 'Escape' && !player.hidden) closePlayer();
     });
   </script>
 
