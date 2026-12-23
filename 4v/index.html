@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>4V</title>
+  <style>
+    /* Reset */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    img,
+    picture,
+    video,
+    canvas,
+    svg,
+    iframe {
+      display: block;
+      max-width: 100%;
+    }
+
+    input,
+    button,
+    textarea,
+    select {
+      font: inherit;
+      color: inherit;
+    }
+
+    p,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6 {
+      overflow-wrap: break-word;
+    }
+
+    a {
+      color: inherit;
+    }
+
+    body {
+      min-height: 100vh;
+      background: #000;
+      color: #fff;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: none;
+      display: grid;
+      grid-template-columns: 1fr;
+      grid-template-rows: auto auto;
+      align-content: space-between;
+    }
+
+    header {
+      height: 50vh;
+      padding: 0.25em;
+    }
+
+    main {
+      height: 50vh;
+    }
+
+    button {
+      border: 0;
+      background: none;
+      cursor: pointer;
+      opacity: 50%;
+    }
+
+    .play-link {
+      margin-top: 1em;
+    }
+
+    .poster {
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 100%;
+    }
+
+    .poster img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .player {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      background: #000;
+    }
+
+    .player[hidden] {
+      display: none;
+    }
+
+    .player iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+    }
+
+    .cover {
+      position: absolute;
+      inset: 0;
+      cursor: pointer;
+    }
+
+    .needs-tap .cover {
+      pointer-events: none;
+    }
+
+    .close,
+    .toggle {
+      position: absolute;
+      z-index: 1;
+      transition: opacity 0.3s;
+    }
+
+    .close {
+      top: 1rem;
+      right: 1rem;
+      width: 2.5rem;
+      height: 2.5rem;
+      padding: 0.5rem;
+      opacity: 100%;
+    }
+
+    .close svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .toggle {
+      bottom: 1rem;
+      left: 1rem;
+      padding: 0.25rem;
+    }
+
+    .idle .close,
+    .idle .toggle {
+      opacity: 0;
+    }
+
+    .idle .cover {
+      cursor: none;
+    }
+
+    a {
+      text-decoration: none;
+      opacity: 50%;
+    }
+
+    p {
+      max-width: 37rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <header>
+    <p>This 1968 Canadian short film by <a href="https://en.wikipedia.org/wiki/Norman_McLaren">Norman McLaren</a> is a likely candidate for my own personal <a href="https://en.wikipedia.org/wiki/Voyager_Golden_Record">golden record</a>. May your own days be beautiful and inspired.</p>
+    <button class="play-link" type="button" data-open>Play film</button>
+  </header>
+
+  <main>
+    <button class="poster" type="button" data-open aria-label="Play Pas de deux">
+      <img src="pas-de-deux.jpg" alt="">
+    </button>
+  </main>
+
+  <div class="player" id="player" hidden>
+    <div class="cover" id="cover"></div>
+    <button class="toggle" id="toggle" type="button">Pause</button>
+    <button class="close" id="close" type="button" aria-label="Close">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <path d="M4 4 L20 20 M20 4 L4 20" />
+      </svg>
+    </button>
+  </div>
+
+  <script>
+    const VIDEO_ID = 'WopqmACy5XI';
+
+    const player = document.getElementById('player');
+    const cover = document.getElementById('cover');
+    const toggleBtn = document.getElementById('toggle');
+    const closeBtn = document.getElementById('close');
+
+    let yt = null;
+    let apiReady = false;
+    let pending = false;
+    let idleTimer;
+
+    // Load YouTube's player API
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.append(tag);
+
+    window.onYouTubeIframeAPIReady = () => {
+      apiReady = true;
+      if (pending) {
+        pending = false;
+        createPlayer();
+      }
+    };
+
+    function openPlayer() {
+      player.hidden = false;
+      document.body.style.overflow = 'hidden';
+      if (player.requestFullscreen) {
+        player.requestFullscreen().catch(() => {});
+      }
+      if (apiReady) {
+        createPlayer();
+      } else {
+        pending = true;
+      }
+      wake();
+    }
+
+    function createPlayer() {
+      const el = document.createElement('div');
+      player.prepend(el);
+      yt = new YT.Player(el, {
+        videoId: VIDEO_ID,
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          autoplay: 1,
+          controls: 0,
+          disablekb: 1,
+          fs: 0,
+          rel: 0,
+          playsinline: 1,
+          iv_load_policy: 3
+        },
+        events: {
+          onReady: (e) => {
+            e.target.playVideo();
+            // Some phones block autoplay: if it hasn't started,
+            // let taps reach YouTube's own play button
+            setTimeout(() => {
+              if (!yt || !yt.getPlayerState) return;
+              const s = yt.getPlayerState();
+              if (s !== YT.PlayerState.PLAYING && s !== YT.PlayerState.BUFFERING) {
+                player.classList.add('needs-tap');
+              }
+            }, 1500);
+          },
+          onStateChange: (e) => {
+            const playing = e.data === YT.PlayerState.PLAYING;
+            toggleBtn.textContent = playing ? 'pause' : 'play';
+            if (playing) player.classList.remove('needs-tap');
+            if (e.data === YT.PlayerState.ENDED) closePlayer();
+          }
+        }
+      });
+    }
+
+    function togglePlay() {
+      if (!yt || !yt.getPlayerState) return;
+      if (yt.getPlayerState() === YT.PlayerState.PLAYING) {
+        yt.pauseVideo();
+      } else {
+        yt.playVideo();
+      }
+    }
+
+    function closePlayer() {
+      if (yt) {
+        yt.destroy();
+        yt = null;
+      }
+      player.querySelectorAll('iframe').forEach((f) => f.remove());
+      pending = false;
+      player.hidden = true;
+      player.classList.remove('needs-tap', 'idle');
+      toggleBtn.textContent = 'pause';
+      document.body.style.overflow = '';
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function wake() {
+      player.classList.remove('idle');
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => player.classList.add('idle'), 2500);
+    }
+
+    document.querySelectorAll('[data-open]').forEach((btn) => {
+      btn.addEventListener('click', openPlayer);
+    });
+
+    cover.addEventListener('click', () => {
+      togglePlay();
+      wake();
+    });
+    toggleBtn.addEventListener('click', togglePlay);
+    closeBtn.addEventListener('click', closePlayer);
+    player.addEventListener('mousemove', wake);
+    player.addEventListener('touchstart', wake, { passive: true });
+
+    // Pressing Esc in full screen exits full screen; close the player too
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && !player.hidden) closePlayer();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (player.hidden) return;
+      if (e.key === 'Escape') closePlayer();
+      if (e.key === ' ' || e.key === 'k') {
+        e.preventDefault();
+        togglePlay();
+        wake();
+      }
+    });
+  </script>
+
+</body>
+
+</html>
